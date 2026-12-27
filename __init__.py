@@ -263,7 +263,7 @@ async def run_comfyui_workflow(request):
     # comfyfile_repo = body.get("comfyfile_repo")
     # if comfyfile_repo:
     #     await import_from_remote_comfyfile_repo(comfyfile_repo)
-    runner = ComfyRunner()
+    runner = ComfyRunner(_request_bearer_token(request))
     logger.info(
         f"Received a request: workflow_json={workflow_json}, workflow_api_json={workflow_api_json} input_data={input_data} input_config={input_config} output_config={output_config}"
     )
@@ -283,9 +283,21 @@ async def check_dependencies(request):
     body = await request.json()
     workflow_json = body.get("workflow_json")
     workflow_api_json = body.get("workflow_api_json")
-    runner = ComfyRunner()
+    runner = ComfyRunner(_request_bearer_token(request))
     data = await runner.infer_dependencies(workflow_json, workflow_api_json)
     return web.json_response(data)
+
+
+def _request_bearer_token(request):
+    """Return a bearer token from the current request without accepting query tokens."""
+    authorization = request.headers.get("Authorization", "")
+    if not isinstance(authorization, str):
+        return None
+    parts = authorization.strip().split(None, 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    token = parts[1].strip()
+    return token or None
 
 
 @server.PromptServer.instance.routes.get("/comfyfile/healthz")
