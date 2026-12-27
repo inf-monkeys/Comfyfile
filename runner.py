@@ -48,7 +48,7 @@ def is_command_installed(command):
 
 
 class ComfyRunner:
-    def __init__(self):
+    def __init__(self, request_token=None):
         self.model_downloader = ModelDownloader(MODEL_DOWNLOAD_PATH_LIST)
         self.token = None
         self.token_enabled = False
@@ -60,6 +60,16 @@ class ComfyRunner:
                     self.token = token_config.get("token")
             except Exception as e:
                 logger.warning("Load token config failed: ", str(e))
+        # A hosted ComfyUI instance can be called through a shared service
+        # without mounting the local token.json into every runtime. In that
+        # case the request already carries the ComfyUI Login bearer token.
+        # Reuse it for the internal HTTP and WebSocket calls so /comfyfile/run
+        # does not turn a valid external request into an unauthenticated
+        # /prompt call. The explicit request token wins over a stale local
+        # token because it was authenticated by the serving boundary.
+        if isinstance(request_token, str) and request_token.strip():
+            self.token = request_token.strip()
+            self.token_enabled = True
         self.comfy_api = ComfyAPI(APP_HOST, APP_PORT, self.token)
 
     async def run_prompt(self, prompt, output_config=None, extra_options={}):
